@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(/~/config/.config/user/browsefiles/go/**)",
+      "Read(/~/notes/pr/kb/**)",
+      "Bash(python3 -c \"import browsefiles\")",
+      "Bash(git -C ~/config-repo status --short)"
+    ]
+  }
+}
