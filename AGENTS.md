@@ -6,11 +6,11 @@ Curses TUI file browser. Reads a filelist config, displays matched files, opens 
 ## Key paths
 - theme: OSC 11 bg query at startup · `BF_THEME=night|twilight|day` overrides · herdr ➡ no query (answers black), night
 - tsts: `PYTHONPATH=bin python3 test_nav.py` (conf + zoom) · `python3 test_term.py` (theme · pty OSC · late-reply swallow) · `PYTHONPATH=bin python3 test_keys.py` (py_compile guard · help palette · e/ctrl+e · quick-add)
-- ⚠️ live file: `b2`/`2d` run THIS file ➡ multi-step edits = `python3 -m py_compile bin/browsefiles.py` aftr evy step (🦠 hit a half-edit @1118)
+- ⚠️ live file: `b2`/`23`/`1` run THIS file ➡ multi-step edits = `python3 -m py_compile bin/browsefiles.py` aftr evy step (🦠 hit a half-edit @1118)
 - keys (kb D-029): `e` = subl · `ctrl+e` = 🌲 KB (kblink ➡ xdg-open) · `h`/`k`/`?` = help palette (type = filter · ↵ runs)
 - Script: `~/bin/browsefiles.py` (symlink into bin)
 - Filelists: `~/.config/user/browsefiles/go/` (= `~/dotfiles/.config/user/browsefiles/go/`)
-- Entry alias: `2d` → `browsefiles.py ~/.config/user/browsefiles/go/filelist_all`
+- Entry alias: `23` (+ `1`) → `browsefiles.py ~/.config/user/browsefiles/go/browse.conf:all` · was `2d` til @1121 (`2d` = burtool now, sys D-037)
 - Area aliases: `te2`, `pr2`, `aa2`, etc. → their own filelist
 
 ## Filelist format
@@ -58,7 +58,7 @@ filelist_all
 `filelist_te_ag` → `^filelist_te` + `~/gopro/go/te/ag/**`
 
 ## 3-layer hierarchy (browse.conf)
-`[all]` (2d) → `[work]`/`[life]` (2w/2l) → each area/project section.
+`[all]` (23 · 1) → `[work]`/`[life]` (2w/2l) → each area/project section.
 - **Layer 1** `[all]`: every area/project todo, each entry's kid = its *cluster* (`> work`/`> life`) — right-arrow groups them. The cluster ring is exactly {work, life}, so `[`/`]`/**tab** is a clean **work⇄life** toggle (sideways nav: `]`/tab=next, `[`/⇧tab=prev).
 - **Layer 2** `[work]`/`[life]` (`^all`): cluster's todos, each `> section` → its area. work = scagent/te/le/bb/audio/demo/sys/kb/**bf** · life = aa/bx/mv/po/re/so/te/kb/**tr**. te+kb appear in both.
 - **Layer 3** area sections: the files. **tr nests under life, bf under work** (travel=life, browsefiles=dev) — reached one level deeper (all→life→tr, all→work→bf), NOT cluster peers.
