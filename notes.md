@@ -1,7 +1,7 @@
 # pr/browsefiles
 
-code: `~/notes/pr/browsefiles/browsefiles.py` (symlinked: `~/bin/browsefiles.py`)
-filelists: `~/config/.config/user/browsefiles/go/`
+code: `bin/browsefiles.py` (symlink it into your PATH)
+filelists: `~/.config/user/browsefiles/go/` (or your own dir)
 aliases: te2 ag2 ml2 sy2 pr2 le2 aa2 + ‼️ variants
 
 ## status

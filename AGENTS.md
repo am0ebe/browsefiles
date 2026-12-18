@@ -1,13 +1,18 @@
 # browsefiles — Claude context
 
 ## What it is
-Curses TUI file browser. Reads a filelist config, displays matched files, opens them in `$EDITOR` (subl). Core KB navigation tool for go/.
+Curses TUI file browser. Reads a filelist config, displays matched files, opens them in the configured editor. Standalone tool, also the TUI of the KB kit.
+
+## Settings (env `BF_*` > `config.toml` > generic default; unset = feature off)
+- file: `$BF_CONFIG` · `~/.config/browsefiles/config.toml` · `~/.config/user/browsefiles/config.toml` (first found)
+- `editor` (`BF_EDITOR`, dflt `$VISUAL`/`$EDITOR`/`xdg-open`) · `root` (`BF_ROOT`, KB root for capture + jump codes) · `scraps` (`BF_SCRAPS`, inbox files under root, `<` capture) · `week_file` (`BF_WEEK_FILE`, `w` quick-nav) · `kblink` (`BF_KBLINK`, cmd: file ➡ site url, enables ctrl+e) · `tags_dir` (`BF_TAGS_DIR`, dir with `tags.py` for area emoji) · `go_conf` (`BF_GO_CONF`, browse.conf for `p` jump)
+- resolution = `load_settings()` · test = `test_keys.py` (settings block)
 
 ## Key paths
 - theme: OSC 11 bg query at startup · `BF_THEME=night|twilight|day` overrides · muxterm ➡ no query (answers black), night
 - tsts: `PYTHONPATH=bin python3 test_nav.py` (conf + zoom) · `python3 test_term.py` (theme · pty OSC · late-reply swallow) · `PYTHONPATH=bin python3 test_keys.py` (py_compile guard · help palette · e/ctrl+e · quick-add)
 - ⚠️ live file: `b2`/`23`/`1` run THIS file ➡ multi-step edits = `python3 -m py_compile bin/browsefiles.py` aftr evy step (🦠 hit a half-edit @1118)
-- keys (kb D-029): `e` = subl · `ctrl+e` = 🌲 KB (kblink ➡ xdg-open) · `h`/`k`/`?` = help palette (type = filter · ↵ runs)
+- keys: `e` = editor · `ctrl+e` = site (kblink ➡ xdg-open) · `h`/`k`/`?` = help palette (type = filter · ↵ runs)
 - Script: `~/bin/browsefiles.py` (symlink into bin)
 - Filelists: `~/.config/user/browsefiles/go/` (= `~/config/.config/user/browsefiles/go/`)
 - Entry alias: `23` (+ `1`) → `browsefiles.py ~/.config/user/browsefiles/go/browse.conf:all` · was `2d` til @1121 (`2d` = burtool now, sys D-037)
@@ -33,11 +38,10 @@ Curses TUI file browser. Reads a filelist config, displays matched files, opens 
 
 ```
 filelist_all
-  ~/notes/pr/*/todo_*.md  → filelist_pr      # single * = project subdirs only
-    ~/notes/pr/kb/todo_kb.md → filelist_pr_kb
-    ~/notes/pr/sys/todo_sys.md → filelist_pr_sys
-    ~/notes/pr/startup/todo_startup.md → filelist_pr_startup
-      ~/notes/pr/startup/**                   # all files in project
+  ~/kb/pr/*/todo_*.md  → filelist_pr      # single * = project subdirs only
+    ~/kb/pr/alpha/todo_alpha.md → filelist_pr_alpha
+    ~/kb/pr/beta/todo_beta.md → filelist_pr_beta
+      ~/kb/pr/beta/**                        # all files in project
 ```
 
 - Use `*` (not `**`) in filelist_all to match only one level deep (skip top-level area todos)

@@ -7,4 +7,4 @@ _One row per script: why · what. Run `<script> --help` for examples._
 
 | script | why · what |
 |--------|------------|
-| `browsefiles.py` | move through the KB by area, not by path · curses TUI over a filelist: browse · search · open in subl · 🌲 KB link |
+| `browsefiles.py` | move through the KB by area, not by path · curses TUI over a filelist: browse · search · open in your editor · site link |

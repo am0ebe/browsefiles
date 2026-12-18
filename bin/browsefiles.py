@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-#    #!~/.venvs/o-o/bin/python
 
 # ------------------------------- SUM
 # browse through a custom list of files. Open with editor. Find function.
@@ -176,6 +175,51 @@ def startup_theme(env=None, query=None):
 	return bg, _detect_theme_idx(bg)
 
 
+# ---------------------------------------------------------------------------
+# settings: env var > config file > generic default (unset = feature off)
+# config file (first found): $BF_CONFIG · ~/.config/browsefiles/config.toml · ~/.config/user/browsefiles/config.toml
+# keys: editor · root · week_file · kblink · scraps (list) · tags_dir · go_conf   (see README)
+_CONF_ENV = {'editor': 'BF_EDITOR', 'root': 'BF_ROOT', 'week_file': 'BF_WEEK_FILE', 'kblink': 'BF_KBLINK',
+             'scraps': 'BF_SCRAPS', 'tags_dir': 'BF_TAGS_DIR', 'go_conf': 'BF_GO_CONF'}
+
+def _conf_paths(env=None):
+	env = os.environ if env is None else env
+	c = [env.get('BF_CONFIG', ''), os.path.expanduser("~/.config/browsefiles/config.toml"),
+	     os.path.expanduser("~/.config/user/browsefiles/config.toml")]
+	return [x for x in c if x]
+
+def load_settings(env=None, paths=None):
+	"""-> dict of resolved settings (only keys that are set). env var beats file; file beats default."""
+	env = os.environ if env is None else env
+	cfg = {}
+	for pth in (_conf_paths(env) if paths is None else paths):
+		if os.path.isfile(pth):
+			try:
+				import tomllib
+				with open(pth, 'rb') as f:
+					cfg = tomllib.load(f)
+			except Exception:
+				cfg = {}
+			break
+	out = {}
+	for k, ev in _CONF_ENV.items():
+		v = env.get(ev) or cfg.get(k)
+		if v in (None, '', []):
+			continue
+		if k == 'scraps':
+			v = [t.strip() for t in v.split(',')] if isinstance(v, str) else list(v)
+			v = [t for t in v if t]
+		elif isinstance(v, str):
+			v = os.path.expanduser(v)
+		out[k] = v
+	return out
+
+SETTINGS = load_settings()
+ROOT = SETTINGS.get('root', '')              # KB root dir (scrap targets · jump codes) · '' = off
+SCRAPS = tuple(SETTINGS.get('scraps', ()))   # quick-capture inbox files, relative to root · () = off
+KBLINK = SETTINGS.get('kblink', '')          # cmd: file ➡ site url · '' = ctrl+e off
+TAGS_DIR = SETTINGS.get('tags_dir', '')      # dir w optional tags.py (area emoji) · '' = none
+
 _zoom_source    = ''     # file path that brought us into this filelist (for zoom-out)
 VIEW_MODE       = 'todo' # default: hide done(✔️)+backlog(🔵) for quick scan · 'all'|'todo'|'done'
 _prev_view      = 'all'  # view before last toggle (for d/t toggle-back)
@@ -185,26 +229,25 @@ _notes_file     = None   # path of current notes file
 _prev_notes_view= 'all'  # VIEW_MODE to restore when toggling notes off
 _overlay_label  = 'NOTES'# header tag for the current overlay (notes/week/res/…)
 _git_done_cache = {}     # file_path → list of lines (cached per session)
-WEEK_FILE       = os.path.expanduser("~/notes/.conf/week.md")  # default 'w' quick-nav target (generated weekplan)
+WEEK_FILE       = SETTINGS.get('week_file', '')  # 'w' quick-nav target (e.g. a generated weekplan) · '' = off
 _VIEW_EMOJI     = {'done': '✔️', 'notes': '📕', 'res': '📌'}  # header-tag emoji per view (todo/all: none)
 _RES_SPEC       = 'res.md res/res.md'  # companion resource file for RES view (mirrors nav.conf 's')
 
 # quick-nav overlay map (key → file overlay) — see nav.conf
 NAV_CONFIG  = os.path.expanduser("~/.config/user/browsefiles/nav.conf")
-DEFAULT_NAV = {
-	'n': {'spec': '@notes',  'label': 'notes'},
-	'w': {'spec': WEEK_FILE, 'label': 'week'},
-}
+DEFAULT_NAV = {'n': {'spec': '@notes',  'label': 'notes'}}
+if WEEK_FILE:
+	DEFAULT_NAV['w'] = {'spec': WEEK_FILE, 'label': 'week'}
 NAV = {}  # key_char -> {'spec', 'label'} ; loaded from NAV_CONFIG (falls back to DEFAULT_NAV)
 
 FILTER_CONFIG = os.path.expanduser("~/.config/user/browsefiles/filters.conf")
 FILTERS = {}  # key_char -> fdef dict (aliases share same dict object)
 
-editor = "subl"
+editor = SETTINGS.get('editor') or os.environ.get('VISUAL') or os.environ.get('EDITOR') or "xdg-open"
 parent = ""        # static ^parent from the conf section (fallback when nav-stack empty)
 NAV_STACK = []     # breadcrumb of ancestor sections actually traversed (root-first, excl. current)
                    # passed child→child via BF_STACK env → zoom-out/sideways follow the real path,
-                   # not the static ^parent (fixes multi-entry sections: te/kb/startup/…)
+                   # not the static ^parent (fixes multi-entry sections)
 filelist = ""
 
 # ---------------------------------------------------------------------------
@@ -433,8 +476,8 @@ def parse_filelist(filelist_):
 	files_with_kid  = todo_fk + other_fk
 
 	# week.md (weekplan) listed i a section ➡ pin it 1st = th list opens on th week's plan (kb ‼️ @1112)
-	wk = os.path.realpath(WEEK_FILE)
-	if wk in files_with_path:
+	wk = os.path.realpath(WEEK_FILE) if WEEK_FILE else None
+	if wk and wk in files_with_path:
 		i = files_with_path.index(wk)
 		files_with_path.insert(0, files_with_path.pop(i))
 		files_with_kid.insert(0, files_with_kid.pop(i))
@@ -628,10 +671,10 @@ def edit(*args):
 
 	os.system(f"{editor} {sub_args}")
 
-KBLINK = os.path.expanduser("~/notes/pr/kb/bin/kblink")
-
 def kb_url(path, line=0):
-	"""md under go/ ➡ its 🌲 KB url (kblink · --line N = lands at th heading above line N) · else ''."""
+	"""file ➡ its site url via th configured kblink cmd (--line N = lands at th heading above line N) · else ''."""
+	if not KBLINK:
+		return ''
 	try:
 		cmd = [KBLINK] + (["--line", str(line)] if line else []) + [path]
 		out = subprocess.run(cmd, capture_output=True, text=True, timeout=10).stdout.strip()
@@ -640,10 +683,10 @@ def kb_url(path, line=0):
 	return out if out.startswith("http") else ''
 
 def open_in_kb(path, line=0):
-	"""ctrl+e = open i 🌲 KB (1 scheme evywhere, kb D-029: e = subl · ctrl+e = KB) · xdg-open = dflt browser."""
+	"""ctrl+e = open i th site (e = editor · ctrl+e = site) · xdg-open = dflt browser."""
 	url = kb_url(path, line)
 	if not url:
-		printBIG("no KB page"); gui.clear(); return False
+		printBIG("no site page" if KBLINK else "site link off (set kblink)"); gui.clear(); return False
 	subprocess.Popen(["xdg-open", url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 	return True
 
@@ -1073,17 +1116,18 @@ def quick_add_todo(file_idx):
 	_insert_todo_line(path, f"- {pre}{body}", sect)
 	contents[file_idx] = None  # invalidate cache → reload on next access
 
-SCRAPS = ('scrap.md', 'scrap2.md')   # th 2 phone-scribble inboxes i go/ (= tree's capture targets)
 
 def quick_scrap():
 	"""< = 1 line ➡ scrap.md / scrap2.md (= tree's <). Tab ⇆ target · Enter add · Esc cancel.
 	Same bullet as kbserve's capture: `- line` appended at th end."""
 	global y, x
+	if not (ROOT and SCRAPS):
+		printBIG("capture off (set root + scraps)"); gui.clear(); return
 	ti, buf = 0, ''
 	while True:
 		gui.clear()
 		y = curses.LINES - 2; x = 0
-		p(f"✏️ ➡ {SCRAPS[ti]}   (Tab ⇆ scrap / scrap2 · Enter add · Esc cancel)", color(COLOR_THEME) | curses.A_BOLD)
+		p(f"✏️ ➡ {SCRAPS[ti]}   (Tab ⇆ inbox · Enter add · Esc cancel)", color(COLOR_THEME) | curses.A_BOLD)
 		y = curses.LINES - 1; x = 0
 		p("> " + buf[-(curses.COLS - 4):])
 		try:
@@ -1097,7 +1141,7 @@ def quick_scrap():
 		if ch in ('\n', '\r', curses.KEY_ENTER, 10, 13):
 			txt = buf.strip()
 			if txt:
-				path = Path.home() / "notes" / SCRAPS[ti]
+				path = Path(ROOT) / SCRAPS[ti]
 				old = path.read_text(encoding="utf-8") if path.exists() else ""
 				path.write_text(old + ("" if not old or old.endswith("\n") else "\n") + f"- {txt}\n", encoding="utf-8")
 			break
@@ -1299,7 +1343,7 @@ class Menu:
 				col = self.res[self.current_row][3][0][0]+1
 				edit( file, row, col)
 
-			elif ch == 5:   # ctrl+e = this hit i th 🌲 KB, at its heading (kb D-029)
+			elif ch == 5:   # ctrl+e = this hit i th site, at its heading
 				cur = self.res[self.current_row]
 				if isinstance(cur, list):
 					open_in_kb(files_with_path[cur[0]], cur[1])
@@ -1425,16 +1469,18 @@ def print_filelist(file_idx):
 			gui.clear()
 			return file_idx
 
-GO_CONF = os.path.expanduser("~/.config/user/browsefiles/go/browse.conf")
+GO_CONF = SETTINGS.get('go_conf') or os.path.expanduser("~/.config/user/browsefiles/go/browse.conf")
 
 def jump_codes():
 	"""[(code, section, emoji)] — browse.conf sections that r an area o project dir (pr_rust ➡ rust).
 	Same codes as th tree's ; / p jump (mksite: top dirs) ➡ same prefixes, same keys."""
-	go = Path.home() / "notes"
-	try:
-		sys.path.insert(0, str(go / "pr/kb/bin")); import tags; emo = tags.TAG_MAP
-	except Exception:
-		emo = {}
+	go = Path(ROOT or os.getcwd())
+	emo = {}
+	if TAGS_DIR:
+		try:
+			sys.path.insert(0, TAGS_DIR); import tags; emo = tags.TAG_MAP
+		except Exception:
+			emo = {}
 	out = []
 	with open(GO_CONF) as f:
 		for raw in f:
@@ -1447,7 +1493,7 @@ def jump_codes():
 	return out
 
 def jump_picker():
-	"""p ➡ type a code (k ➡ kb · s ➡ so/sys/startup …) · list filters as u type · unique ➡ jump.
+	"""p ➡ type a code (k ➡ kb · s ➡ sys/so …) · list filters as u type · unique ➡ jump.
 	↑↓←→ Tab ⇧Tab PgUp/Dn Home End pick · Enter = selected · 1-9 = numbered item · ⌫ undo · Esc q cancel ·
 	h = home ([all]). = tree's ; / p."""
 	global x, y
@@ -1506,11 +1552,11 @@ def jump_picker():
 K = curses  # short alias 4 th key table below
 # help = palette (kb D-029): (keys label, wh, key it fires o None) · "— x" rows = section heads
 HELP_ROWS = [
-	("— open", "1 scheme evywhere: e = subl · ctrl+e = 🌲 KB", None),
-	("e  ↵", "open i subl (= KB e)", ord('e')),
-	("ctrl+e", "open i 🌲 KB (kblink url ➡ browser · i find results: at th hit)", 5),
-	("W", "subl + exit bf", ord('W')),
-	("E", "subl: all files o this list", ord('E')),
+	("— open", "1 scheme evywhere: e = editor · ctrl+e = site", None),
+	("e  ↵", "open i th editor", ord('e')),
+	("ctrl+e", "open i th site (kblink url ➡ browser · i find results: at th hit)", 5),
+	("W", "editor + exit bf", ord('W')),
+	("E", "editor: all files o this list", ord('E')),
 	("P", "edit file list / conf", ord('P')),
 	("ctrl+p", "edit bf's own source", 16),
 	("— nav", "", None),
@@ -1529,7 +1575,7 @@ HELP_ROWS = [
 	("f  /", "find (skips ## ✔️) · /regex: /a|b · /^## · /\\d{4} · /\\bTODO", ord('f')),
 	("F", "find all (incl ## ✔️)", ord('F')),
 	("L", "links i this file", ord('L')),
-	("(results)", "e ↵ subl · ctrl+e KB · c copy line · x copy + exit · o follow link", None),
+	("(results)", "e ↵ editor · ctrl+e site · c copy line · x copy + exit · o follow link", None),
 	("— views", "", None),
 	("t  d", "todo / done view (again = back) · done = + git-history", ord('t')),
 	("a", "all (reset view)", ord('a')),
@@ -1850,7 +1896,7 @@ def main(stdscr):
 			if fire is not None:
 				_pending.append(fire)
 
-		elif ch == 5:   # ctrl+e = this file i th 🌲 KB (kb D-029: e = subl · ctrl+e = KB, evywhere)
+		elif ch == 5:   # ctrl+e = this file i th site (e = editor · ctrl+e = site)
 			open_in_kb(_notes_file if _notes_mode else files_with_path[file_idx])
 
 		elif ch == ord('.'):                         # prev file (= tree's .)
@@ -1869,7 +1915,9 @@ def main(stdscr):
 				gui.clear()
 
 		elif ch == ord(','):                         # scrap overlay · again ➡ scrap2 (= tree's , · shell `,`)
-			s1, s2 = (str(Path.home() / "notes" / s) for s in SCRAPS)
+			if not (ROOT and SCRAPS):
+				continue
+			s1, s2 = (str(Path(ROOT) / s) for s in (list(SCRAPS) * 2)[:2])
 			tgt = s2 if (_notes_mode and _notes_file == s1) else s1
 			if not _notes_mode:
 				_prev_notes_view = VIEW_MODE
@@ -2105,14 +2153,16 @@ def main(stdscr):
 
 
 
-HELP = """browsefiles.py (bf) — curses TUI over a filelist: browse go/ by area, search, open i subl
+HELP = """browsefiles.py (bf) — curses TUI over a filelist: browse a file tree by area, search, open i ur editor
 
-Why: 🦠 jumps through th KB by area + 1 key, not by typing paths
+Why: jump through a md KB by area + 1 key, not by typing paths
 Examples:
-  browsefiles.py ~/config/.config/user/browsefiles/go/te_filelist     # browse te/
-  browsefiles.py <filelist> docker compose                               # start w a search
-  cmds                                                                   # alias: browsefiles.py …/cmds_filelist
-Keys i th TUI: h = help · / search · e = subl · ctrl+e = 🌲 KB"""
+  browsefiles.py ~/.config/browsefiles/notes_filelist    # browse a filelist
+  browsefiles.py <filelist> docker compose               # start w a search
+Keys i th TUI: h = help · / search · e = editor · ctrl+e = site
+Settings (env BF_* > config.toml > default; unset = feature off): editor (BF_EDITOR, dflt $VISUAL/$EDITOR/xdg-open) ·
+  root (BF_ROOT) · scraps (BF_SCRAPS, comma list, under root) · week_file (BF_WEEK_FILE) · kblink (BF_KBLINK) ·
+  tags_dir (BF_TAGS_DIR) · go_conf (BF_GO_CONF) · file: $BF_CONFIG | ~/.config/browsefiles/config.toml"""
 
 if __name__ == "__main__":
 	if {"-h", "--help"} & set(sys.argv[1:]):
