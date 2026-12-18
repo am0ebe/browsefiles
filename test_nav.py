@@ -29,6 +29,13 @@ def parse_conf():
     return secs
 
 SECS = parse_conf()
+# MULTI = a section reachable fr work AND anoth parent, static ^parent work (th bug case) · derived fr th
+# conf (no project name hardcoded) · BF_TEST_MULTI overrides
+MULTI = os.environ.get("BF_TEST_MULTI") or next(
+    s for s in SECS["work"]["kids"]
+    if SECS.get(s, {}).get("parent") == "work" and s not in ("te", "kb")
+    and sum(s in v["kids"] for n, v in SECS.items() if n != "all") > 1)
+WORK_RING = SECS["work"]["kids"]
 
 # ── process-boot + real-function harness ────────────────────────────────────
 _captured = {}
@@ -103,13 +110,13 @@ boot("life", [f"{CONF}:all"]); check("life →[→", do_zoom_side(False)[0], "wo
 
 print("\n== zoom-in pushes breadcrumb ==")
 boot("work", [f"{CONF}:all"])
-tgt, stk = do_zoom_in("startup")
-check("work→startup target", tgt, "startup")
-check("work→startup stack",  stk, ["all", "work"])
+tgt, stk = do_zoom_in(MULTI)
+check(f"work→{MULTI} target", tgt, MULTI)
+check(f"work→{MULTI} stack",  stk, ["all", "work"])
 
 print("\n== zoom-out returns to REAL parent, not static ^ (the bug we fixed) ==")
 # every multi-entry section: entering via work must zoom-out back to work
-for sec in ["te", "kb", "startup", "sys", "demo", "bf"]:
+for sec in ["te", "kb", MULTI, "sys", "demo", "bf"]:
     boot(sec, [f"{CONF}:all", f"{CONF}:work"])
     check(f"work→{sec}→out", do_zoom_out()[0], "work")
 # entering via life
@@ -118,25 +125,25 @@ for sec in ["kb", "te", "tr", "aa", "mv"]:
     check(f"life→{sec}→out", do_zoom_out()[0], "life")
 
 print("\n== sideways uses the REAL parent's ring (not static ^) ==")
-# startup entered via work → next sibling is a WORK kid (te), not a dev kid
-boot("startup", [f"{CONF}:all", f"{CONF}:work"])
+# MULTI entered via work → next sibling is th nxt WORK kid, not a kid o its oth parent
+boot(MULTI, [f"{CONF}:all", f"{CONF}:work"])
 nxt, stk = do_zoom_side(True)
-check("work→startup→sideways target", nxt, "te")
-check("work→startup→sideways keeps stack", stk, ["all", "work"])
+check(f"work→{MULTI}→sideways target", nxt, WORK_RING[(WORK_RING.index(MULTI) + 1) % len(WORK_RING)])
+check(f"work→{MULTI}→sideways keeps stack", stk, ["all", "work"])
 
 print("\n== deep in/out unwinds level by level ==")
 boot("all", None)
 do_zoom_in("work")                                   # all -> work
-boot("work", [f"{CONF}:all"]); do_zoom_in("startup") # work -> startup
-boot("startup", [f"{CONF}:all", f"{CONF}:work"])
-t1, s1 = do_zoom_out(); check("startup→out1 target", t1, "work"); check("startup→out1 stack", s1, ["all"])
+boot("work", [f"{CONF}:all"]); do_zoom_in(MULTI)     # work -> MULTI
+boot(MULTI, [f"{CONF}:all", f"{CONF}:work"])
+t1, s1 = do_zoom_out(); check(f"{MULTI}→out1 target", t1, "work"); check(f"{MULTI}→out1 stack", s1, ["all"])
 boot("work", [f"{CONF}:all"])
 t2, s2 = do_zoom_out(); check("work→out2 target", t2, "all"); check("work→out2 stack", s2, [])
 
 print("\n== direct entry (no breadcrumb) falls back to static ^parent (= work cluster) ==")
 boot("kb", None);      check("kb(direct) ^parent",      short(bf.parent), "work"); check("kb(direct)→out",      do_zoom_out()[0], "work")
 boot("te", None);      check("te(direct) ^parent",      short(bf.parent), "work"); check("te(direct)→out",      do_zoom_out()[0], "work")
-boot("startup", None); check("startup(direct) ^parent", short(bf.parent), "work"); check("startup(direct)→out", do_zoom_out()[0], "work")
+boot(MULTI, None);     check(f"{MULTI}(direct) ^parent", short(bf.parent), "work"); check(f"{MULTI}(direct)→out", do_zoom_out()[0], "work")
 
 print("\n== tr nests under life, bf under work ==")
 check("tr ^life",  SECS["tr"]["parent"],  "life")
@@ -145,13 +152,13 @@ check("life lists tr", "tr" in SECS["life"]["kids"], True)
 check("work lists bf", "bf" in SECS["work"]["kids"], True)
 
 print("\n== { } = 5 siblings · p jump codes (= tree) ==")
-boot("startup", [f"{CONF}:all", f"{CONF}:work"])
-ring = ring_of("startup"); i = ring.index("startup")
-check("work→startup→}", do_zoom_side(True, 5)[0], ring[(i + 5) % len(ring)])
-boot("startup", [f"{CONF}:all", f"{CONF}:work"])
-check("work→startup→{", do_zoom_side(False, 5)[0], ring[(i - 5) % len(ring)])
+boot(MULTI, [f"{CONF}:all", f"{CONF}:work"])
+ring = ring_of(MULTI); i = ring.index(MULTI)
+check(f"work→{MULTI}→}}", do_zoom_side(True, 5)[0], ring[(i + 5) % len(ring)])
+boot(MULTI, [f"{CONF}:all", f"{CONF}:work"])
+check(f"work→{MULTI}→{{", do_zoom_side(False, 5)[0], ring[(i - 5) % len(ring)])
 codes = {c: s for c, s, _ in bf.jump_codes()}
-check("codes incl kb · sys · so · startup", {"kb", "sys", "so", "startup"} <= set(codes), True)
+check(f"codes incl kb · sys · so · {MULTI}", {"kb", "sys", "so", MULTI} <= set(codes), True)
 check("pr_rust ➡ code rust, section pr_rust", codes.get("rust"), "pr_rust")
 check("no meta/sub sections (all work life te_ag re_notes)", set(codes) & {"all", "work", "life", "te_ag", "re_notes"}, set())
 

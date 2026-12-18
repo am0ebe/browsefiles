@@ -5,11 +5,11 @@ Curses TUI file browser. Reads a filelist config, displays matched files, opens 
 
 ## Settings (env `BF_*` > `config.toml` > generic default; unset = feature off)
 - file: `$BF_CONFIG` · `~/.config/browsefiles/config.toml` · `~/.config/user/browsefiles/config.toml` (first found)
-- `editor` (`BF_EDITOR`, dflt `$VISUAL`/`$EDITOR`/`xdg-open`) · `root` (`BF_ROOT`, KB root for capture + jump codes) · `scraps` (`BF_SCRAPS`, inbox files under root, `<` capture) · `week_file` (`BF_WEEK_FILE`, `w` quick-nav) · `kblink` (`BF_KBLINK`, cmd: file ➡ site url, enables ctrl+e) · `tags_dir` (`BF_TAGS_DIR`, dir with `tags.py` for area emoji) · `go_conf` (`BF_GO_CONF`, browse.conf for `p` jump)
+- `editor` (`BF_EDITOR`, dflt `$VISUAL`/`$EDITOR`/`xdg-open`) · `root` (`BF_ROOT`, KB root for capture + jump codes) · `scraps` (`BF_SCRAPS`, inbox files under root, `<` capture) · `week_file` (`BF_WEEK_FILE`, `w` quick-nav) · `kblink` (`BF_KBLINK`, cmd: file ➡ site url, enables ctrl+e) · `tags_dir` (`BF_TAGS_DIR`, dir with `tags.py` for area emoji) · `go_conf` (`BF_GO_CONF`, browse.conf for `p` jump) · `no_osc_terms` (`BF_NO_OSC_TERMS`, terminals whose OSC 11 reply is wrong: matched on `TERM_PROGRAM` or a set `<NAME>_ENV`)
 - resolution = `load_settings()` · test = `test_keys.py` (settings block)
 
 ## Key paths
-- theme: OSC 11 bg query at startup · `BF_THEME=night|twilight|day` overrides · muxterm ➡ no query (answers black), night
+- theme: OSC 11 bg query at startup · `BF_THEME=night|twilight|day` overrides · a terminal i `no_osc_terms` ➡ no query (some multiplexers answer black), night
 - tsts: `PYTHONPATH=bin python3 test_nav.py` (conf + zoom) · `python3 test_term.py` (theme · pty OSC · late-reply swallow) · `PYTHONPATH=bin python3 test_keys.py` (py_compile guard · help palette · e/ctrl+e · quick-add)
 - ⚠️ live file: `b2`/`23`/`1` run THIS file ➡ multi-step edits = `python3 -m py_compile bin/browsefiles.py` aftr evy step (🦠 hit a half-edit @1118)
 - keys: `e` = editor · `ctrl+e` = site (kblink ➡ xdg-open) · `h`/`k`/`?` = help palette (type = filter · ↵ runs)

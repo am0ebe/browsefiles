@@ -169,7 +169,8 @@ def startup_theme(env=None, query=None):
 	t = env.get('BF_THEME', '').strip().lower()
 	if t in THEMES:
 		return '', THEMES.index(t)
-	if env.get('TERM_PROGRAM') == 'muxterm' or env.get('MUXTERM_ENV'):
+	# terminals listed i setting no_osc_terms answer OSC 11 wrong ➡ skip: match TERM_PROGRAM o a set <NAME>_ENV var
+	if any(env.get('TERM_PROGRAM') == n or env.get(n.upper() + '_ENV') for n in NO_OSC_TERMS):
 		return '', 0
 	bg = _parse_rgb((query or _osc_query)('11'))
 	return bg, _detect_theme_idx(bg)
@@ -178,9 +179,11 @@ def startup_theme(env=None, query=None):
 # ---------------------------------------------------------------------------
 # settings: env var > config file > generic default (unset = feature off)
 # config file (first found): $BF_CONFIG · ~/.config/browsefiles/config.toml · ~/.config/user/browsefiles/config.toml
-# keys: editor · root · week_file · kblink · scraps (list) · tags_dir · go_conf   (see README)
+# keys: editor · root · week_file · kblink · scraps (list) · tags_dir · go_conf · no_osc_terms (list)   (see README)
 _CONF_ENV = {'editor': 'BF_EDITOR', 'root': 'BF_ROOT', 'week_file': 'BF_WEEK_FILE', 'kblink': 'BF_KBLINK',
-             'scraps': 'BF_SCRAPS', 'tags_dir': 'BF_TAGS_DIR', 'go_conf': 'BF_GO_CONF'}
+             'scraps': 'BF_SCRAPS', 'tags_dir': 'BF_TAGS_DIR', 'go_conf': 'BF_GO_CONF',
+             'no_osc_terms': 'BF_NO_OSC_TERMS'}
+_CONF_LISTS = ('scraps', 'no_osc_terms')     # comma list i env · toml array i th file
 
 def _conf_paths(env=None):
 	env = os.environ if env is None else env
@@ -206,7 +209,7 @@ def load_settings(env=None, paths=None):
 		v = env.get(ev) or cfg.get(k)
 		if v in (None, '', []):
 			continue
-		if k == 'scraps':
+		if k in _CONF_LISTS:
 			v = [t.strip() for t in v.split(',')] if isinstance(v, str) else list(v)
 			v = [t for t in v if t]
 		elif isinstance(v, str):
@@ -219,6 +222,7 @@ ROOT = SETTINGS.get('root', '')              # KB root dir (scrap targets · jum
 SCRAPS = tuple(SETTINGS.get('scraps', ()))   # quick-capture inbox files, relative to root · () = off
 KBLINK = SETTINGS.get('kblink', '')          # cmd: file ➡ site url · '' = ctrl+e off
 TAGS_DIR = SETTINGS.get('tags_dir', '')      # dir w optional tags.py (area emoji) · '' = none
+NO_OSC_TERMS = tuple(SETTINGS.get('no_osc_terms', ()))   # terminals whose OSC 11 bg reply is wrong ➡ no query, night
 
 _zoom_source    = ''     # file path that brought us into this filelist (for zoom-out)
 VIEW_MODE       = 'todo' # default: hide done(✔️)+backlog(🔵) for quick scan · 'all'|'todo'|'done'
@@ -2162,7 +2166,8 @@ Examples:
 Keys i th TUI: h = help · / search · e = editor · ctrl+e = site
 Settings (env BF_* > config.toml > default; unset = feature off): editor (BF_EDITOR, dflt $VISUAL/$EDITOR/xdg-open) ·
   root (BF_ROOT) · scraps (BF_SCRAPS, comma list, under root) · week_file (BF_WEEK_FILE) · kblink (BF_KBLINK) ·
-  tags_dir (BF_TAGS_DIR) · go_conf (BF_GO_CONF) · file: $BF_CONFIG | ~/.config/browsefiles/config.toml"""
+  tags_dir (BF_TAGS_DIR) · go_conf (BF_GO_CONF) · no_osc_terms (BF_NO_OSC_TERMS, comma list) ·
+  file: $BF_CONFIG | ~/.config/browsefiles/config.toml"""
 
 if __name__ == "__main__":
 	if {"-h", "--help"} & set(sys.argv[1:]):

@@ -2,7 +2,7 @@
 """Terminal-edge tests 4 browsefiles: theme pick at startup + OSC 11 query over a real pty + late-reply swallow.
 
 Run:  python3 test_term.py     # exit 0 = all pass
-- startup_theme: BF_THEME wins · muxterm (TERM_PROGRAM / MUXTERM_ENV) ➡ no query, night · else OSC bg ➡ theme
+- startup_theme: BF_THEME wins · a terminal i setting no_osc_terms (TERM_PROGRAM / <NAME>_ENV) ➡ no query, night · else OSC bg ➡ theme
 - _osc_query (pty): full reply · reply split mid-ST (`…\\x1b` | `\\\\`) · no reply ➡ back ≤ ~0.3s (raw-mode freeze @1030)
 - getkey: a LATE reply (aft th timeout) lands i curses input ➡ swallowed, not read as ESC (`cmds X` menu closed @1103)
 """
@@ -24,8 +24,12 @@ asked = []
 q = lambda code: asked.append(code) or "\033]11;rgb:ffff/ffff/ffff\007"
 check(bf.startup_theme({"BF_THEME": "day"}, q) == ("", bf.THEMES.index("day")) and not asked, "BF_THEME=day wins, no query")
 check(bf.startup_theme({"BF_THEME": "Twilight "}, q)[1] == bf.THEMES.index("twilight"), "BF_THEME case/space tolerant")
-check(bf.startup_theme({"TERM_PROGRAM": "muxterm"}, q) == ("", 0) and not asked, "muxterm ➡ no OSC query (answers black anyway), night")
-check(bf.startup_theme({"MUXTERM_ENV": "1"}, q) == ("", 0) and not asked, "MUXTERM_ENV ➡ same")
+bf.NO_OSC_TERMS = ("muxterm",)     # setting no_osc_terms (owner's file lists their multiplexer)
+check(bf.startup_theme({"TERM_PROGRAM": "muxterm"}, q) == ("", 0) and not asked, "no_osc_terms: TERM_PROGRAM ➡ no OSC query (answers black anyway), night")
+check(bf.startup_theme({"MUXTERM_ENV": "1"}, q) == ("", 0) and not asked, "no_osc_terms: <NAME>_ENV ➡ same")
+bf.NO_OSC_TERMS = ()
+check(bf.startup_theme({"TERM_PROGRAM": "muxterm"}, q)[1] == bf.THEMES.index("day") and asked == ["11"], "not listed ➡ query as usual")
+asked.clear()
 check(bf.startup_theme({"BF_THEME": "bogus"}, q) == ("#ffffff", bf.THEMES.index("day")) and asked == ["11"], "bad BF_THEME ➡ falls back 2 query")
 check(bf.startup_theme({}, lambda c: "")[1] == 0, "no reply ➡ night")
 
